@@ -1,0 +1,37 @@
+# Local case ledger, SQLite side files and browser exports
+*.sqlite*
+*.db
+*.db-*
+cases*.json
+
+# Local configuration and credentials
+.env*
+!.env.example
+.secrets/
+secrets.json
+credentials.json
+*.pem
+*.key
+
+# Python environments, caches and test output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor settings, OS files and logs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+
+# Local hackathon drafts, reports and archives
+/content/
+/SUBMISSION.md
+/REVIEW.md
+*.zip
