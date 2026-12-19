@@ -1,71 +1,172 @@
 # FraudMemory AI
 
-A payment review assistant by Sowmya Balagam for HackwithHyderabad 4.0. It links synthetic UPI incidents across different recipient aliases and shows why a prior verdict changes the recommendation.
+**FraudMemory AI links UPI payments across recipient aliases and shows reviewers why a previous case changes the review priority.**
 
-## Run locally
+HackwithHyderabad 4.0 · Hindsight agent memory · Python · SQLite · HTML, CSS and JavaScript
 
-Extract the ZIP first. Install Python 3.10 or newer. No pip packages, Node installation or model download required.
+A reviewer sees a ₹3,900 payment to `parcelcare@demo`. An earlier verified fraud case involved ₹4,800 and a different recipient, `helpdesk@demo`. The two payments share device **DX-184** and the same **courier refund** story. That evidence raises the review priority from **35 to 90 points**. The analyst makes the final decision.
 
-- Windows users can double-click start.bat.
-- From a terminal in this folder run `python app.py` (or `python3 app.py`).
-- Open http://127.0.0.1:8765 if the browser does not open. Stop with Ctrl+C before changing modes. If port 8765 is occupied, stop the earlier server first.
-- Run `python replay.py` for an isolated terminal walkthrough. Press Enter to advance. This uses a temporary local database even if cloud settings exist.
-- Run `python -m unittest -v` for the ten automated tests. All remote calls in tests are mocked.
+## Watch the demo
 
-## Required connected demonstration
+[![Watch FraudMemory AI on YouTube](https://img.youtube.com/vi/0gnHeYWeYVs/hqdefault.jpg)](https://youtu.be/0gnHeYWeYVs)
 
-1. Create a dedicated empty bank at https://ui.hindsight.vectorize.io and obtain your own API key. Check the event handout for the credit offer. Use synthetic examples only.
-2. Stop local mode. Open Windows PowerShell in this directory and run `.\hindsight.ps1`. Enter your key privately and the existing bank ID. If script execution is restricted, open PowerShell and run these commands instead.
+**[What If AI Could Remember Scams? | FraudMemory AI Powered by Hindsight](https://youtu.be/0gnHeYWeYVs)**
+
+[01:41 Baseline review](https://youtu.be/0gnHeYWeYVs?t=101) · [02:13 Save a verified case](https://youtu.be/0gnHeYWeYVs?t=133) · [02:44 See the score rise from 35 to 90](https://youtu.be/0gnHeYWeYVs?t=164) · [03:30 Check an unrelated payment](https://youtu.be/0gnHeYWeYVs?t=210)
+
+## What changed when the agent remembered?
+
+After we saved the refund and grocery outcomes, Hindsight returned both cases for the new alias. Only the refund matched the current payment. The unrelated grocery purchase added no points.
+
+| Synthetic payment | Baseline | With memory | Recommendation |
+|---|---:|---:|---|
+| ₹3,900 refund under a new alias | 35 | **90** | Escalate |
+| ₹720 grocery purchase | 0 | **0** | Routine review |
+
+![Connected payment review showing 35 baseline points, 90 with memory and one linked case out of two retrieved](docs/refund.webp)
+
+**Why 90?** A first payment adds 20 points and reported urgency adds 15. The earlier fraud case contributes 40 for the device and another 15 for matching context. A score of 90 means the case warrants escalation. It does not mean a 90% probability of fraud. The app cannot authorize payments.
+
+<details>
+<summary>See why the grocery payment stayed at zero</summary>
+
+The grocery payment used device GM-902, a different recipient and a different context. The one case available at that stage of the demo shared none of those fields.
+
+![Grocery review showing zero points and no linked evidence](docs/grocery.webp)
+
+</details>
+
+## Run the project
+
+Use Python 3.10 or newer. The application uses only the Python standard library and a browser. Download and extract the repository ZIP, or clone it with Git.
+
+```bash
+git clone https://github.com/Sowmya-Krishna05/FraudMemory-AI.git
+cd FraudMemory-AI
+```
+
+### Try it locally without a key
+
+Run `python app.py` or double-click `start.bat` on Windows. On macOS or Linux, use `python3 app.py`. Open [the review dashboard](http://127.0.0.1:8765) and check that the badge says **Local**. Local mode compares the payment against the local ledger. For an isolated console walkthrough, run `python replay.py`.
+
+### Run the connected Hindsight demo
+
+1. Stop any previous server with **Ctrl+C**. Create an empty bank in [Hindsight Cloud](https://ui.hindsight.vectorize.io/) and obtain an API key.
+2. In Windows PowerShell, run the launcher below. Enter the key at the masked prompt, then enter the bank ID. Keep the key out of source files, screenshots and recordings.
+
+```powershell
+.\hindsight.ps1
+```
+
+<details>
+<summary>Alternative launch commands for PowerShell and Bash</summary>
+
+PowerShell, if local scripts are restricted
 
 ```powershell
 $secret = Read-Host 'Hindsight key' -AsSecureString
-$env:HINDSIGHT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
-$env:HINDSIGHT_BANK_ID = Read-Host 'Bank ID'
-python app.py
-Remove-Item Env:HINDSIGHT_API_KEY
+try {
+    $env:HINDSIGHT_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+    $env:HINDSIGHT_BANK_ID = Read-Host 'Bank ID'
+    python app.py
+} finally {
+    Remove-Item Env:HINDSIGHT_API_KEY, Env:HINDSIGHT_BANK_ID -ErrorAction SilentlyContinue
+}
 ```
 
-On macOS or Linux use Bash, set HINDSIGHT_BANK_ID to your existing bank, then run the following.
+Bash on macOS or Linux
 
 ```bash
-read -rs -p 'Key ' HINDSIGHT_API_KEY
-export HINDSIGHT_API_KEY
-read -rp 'Bank ID ' HINDSIGHT_BANK_ID
-export HINDSIGHT_BANK_ID
-python3 app.py
-unset HINDSIGHT_API_KEY
+(
+  read -rs -p 'Hindsight key ' HINDSIGHT_API_KEY
+  echo
+  read -rp 'Bank ID ' HINDSIGHT_BANK_ID
+  export HINDSIGHT_API_KEY HINDSIGHT_BANK_ID
+  python3 app.py
+)
 ```
 
-3. Verify the badge reads Hindsight and the intended bank. Default API host is https://api.hindsight.vectorize.io. Set HINDSIGHT_API_URL only for a trusted alternative server, without a trailing API path. Setting this variable alone enables connected mode for a self-hosted instance. Never put a key into the HTML or commit it.
-4. Use the live flow below. Check that the remote bank contains the retained narrative, then confirm the recalled reference matches the UI. Do not present local replay as Hindsight. A connected run on the presenting machine showed one linked case from one retrieved record. The ₹3,900 payment moved from 35 to 90 points because the device and context matched. This is a synthetic example, not a model performance metric.
+</details>
 
-## Live flow for judges
+3. Check that the dashboard shows **Hindsight** and the intended bank ID. The default host is `https://api.hindsight.vectorize.io`. Set `HINDSIGHT_API_URL` only for a trusted alternative server.
+4. Follow the steps below. Use synthetic data throughout.
 
-| Step | Action | Expected result with relevant recall |
+## Reproduce the demo
+
+Start with a fresh project copy and an empty Hindsight bank. Keep the original database with its matching bank so earlier runs remain reproducible.
+
+| Step | Action | What to look for |
 |---|---|---|
-|1|Select 02 New alias and review|35 baseline with no earlier record|
-|2|Select 01 Refund and review, then choose Fraud for this scripted verified example|Reference saved in memory|
-|3|Select 02 again and review|35 → 90, same device and context|
-|4|Select 03 Grocery and review|0, no shared evidence|
-|5|Choose Genuine, reload, review 02 again|Two saved outcomes, only the refund contributes|
+| 1 | Select **02 · New alias** and click **Review payment**. | An empty history gives 35 points. |
+| 2 | Select **01 · Refund**, review it and click **Fraud** for this scripted, verified example. | A saved reference appears in Case memory. Check the same reference in Hindsight. |
+| 3 | Review **02 · New alias** again without changing any fields. | When the refund is recalled, the score reaches 90. Compare the reference with step 2. |
+| 4 | Review **03 · Grocery** and record **Genuine** for this example. | The grocery payment stays at zero. Two verdicts are now saved. |
+| 5 | Refresh and review **02 · New alias** again. | Only the refund contributes to the score, even when both records return. |
 
-For a conflict, review a copy of 02 with a different amount and record Genuine. Replay 02. If both records return, priority becomes 75 and the agent flags disagreement. For another fresh connected run, use a new bank ID. Moving cases.sqlite while stopped resets local records but does not clear a remote bank. Preserve the original ledger for each bank.
+For a conflict example, change the amount on **02** to ₹200, review it and record **Genuine**. Restore the original **02** preset. If both opposing records return, the score is 75 and **Manual review** takes precedence over escalation.
 
-## How the agent works
+## How memory affects a decision
 
-The browser submits a payment to POST /api with action review. Python normalizes it, calculates a baseline and selects candidate cases. In connected mode the service calls POST /v1/default/banks/{bank}/memories/recall. Only returned references resolved in the local SQLite ledger are scored. The agent recommends an action and explains matches. A human records a verified outcome through action retain, which calls POST /v1/default/banks/{bank}/memories before writing locally. Action list reads the ledger. Local mode scans all local records. A remote error does not silently switch to local mode.
+```mermaid
+flowchart TD
+    A[Payment details] --> B[Calculate baseline]
+    A --> C[Recall candidates from Hindsight]
+    C --> D[Verify structured case IDs against SQLite]
+    D --> E[Compare device, recipient and context]
+    B --> F[Explain priority and recommend action]
+    E --> F
+    F --> G[Analyst independently verifies outcome]
+    G --> H[Retain narrative and case ID in Hindsight]
+    H --> I[Save structured verdict in SQLite]
+```
 
-Baseline adds 20 for a first payment, 15 for urgency and 15 for amounts of at least ₹25,000. Fraud adds 10 for context alone or 40 for device or recipient plus 15 per additional field. Genuine subtracts 15 for recipient plus another match. Strongest increase and reduction apply once each. Scores are bounded to 0–100. Conflicts always require manual review first. Otherwise escalate at 70, review manually at 30, and perform routine checks below 30.
+- **Retain.** The analyst labels a resolved case. The service assigns a reference, retains a narrative in Hindsight and saves the structured verdict locally after a successful response. Reviewing a payment alone creates no verdict.
+- **Recall.** The service accepts a structured `document_id` or `metadata.case_id`. If both appear, they must agree. A reference mentioned only in prose cannot affect the score. Multiple facts about one case count once.
+- **Compare.** The app checks normalized fields against the ledger. New verified cases change the evidence available to future reviews. The scoring rules stay fixed.
 
-## Limits and troubleshooting
+### Scoring rules
 
-- Single-user loopback prototype. Synthetic data only. No authentication, encryption at rest, automatic payments, calibrated probabilities or real fraud accuracy claims. The scoring policy is deterministic. Hindsight supplies retrieval in connected mode. No classifier is trained.
-- Only analyst verdicts are stored. Exact duplicate cases are rejected. Exact field matching may miss synonyms. Prior verdicts cannot be edited in this prototype.
-- An empty remote result can mean indexing delay or missed retrieval. Check the bank, case ID, key permissions and network, then review again. HTTP 401/403 suggests credentials or access issues. After a timeout inspect remote documents before retrying. Cloud and SQLite writes are not atomic. Keep separate project copies for separate accounts.
-- The web UI logic was exercised against the HTTP service using a simulated DOM. Visual browser layout and Windows launchers need checking on the presenting machine.
+| Evidence | Adjustment |
+|---|---|
+| First payment, reported urgency, amount ≥ ₹25,000 | +20, +15, +15 respectively |
+| Fraud case with only matching context | +10 |
+| Fraud case with matching device or recipient | +40, then +15 for each additional matching field |
+| Genuine case with matching recipient and at least one other field | −15 |
 
-If recall fails, only the baseline appears. Read the diagnostic before retrying. The memory score stays unavailable until recall succeeds.
+Only the strongest increase and strongest reduction apply. Scores stay between 0 and 100. Opposing adjustments always trigger manual review. Otherwise, 0–29 means routine review, 30–69 means manual review and 70–100 means escalation.
 
-## Post-review changes
+## Verification
 
-Only structured document_id or metadata.case_id identifiers can supply evidence. Both must agree when present. Text mentions alone are ignored. If the service only returns text references, the score stays at baseline. Confirm the connected example on your own bank before presenting. Earlier live observations refer to the previous version. Conflicting positive and negative adjustments now always route to manual review, even at 75 points.
+```bash
+python -m unittest -v
+```
+
+**10 automated tests passed** in the reviewed build. The tests use temporary databases and mock remote services. The connected screenshots above document a separate run with Hindsight.
+
+A Band Desktop review with Codex surfaced two problems. A case reference in free text could affect the score, and conflicting evidence could produce contradictory instructions. The revised build checks structured identifiers and selects one recommendation for both the dashboard and console. Regression tests cover both changes.
+
+## Demo scope and troubleshooting
+
+This single-user prototype runs on the local machine. Use synthetic records only. The examples demonstrate review behavior, and real-world detection accuracy has not been measured.
+
+- **No match after saving?** Check the bank ID, allow time for indexing and keep the original local ledger with the same project folder. A fresh clone starts with an empty ledger. Exact field matching can miss paraphrased contexts.
+- **Recall unavailable?** The dashboard shows the baseline and a diagnostic. Retry after checking the connection and key permissions.
+- **Save timed out?** Check the remote bank before retrying. The cloud and local writes can finish independently.
+
+## Sharing the project
+
+Keep each local `cases.sqlite` database, JSON export and API key private. A fresh checkout creates its own ledger when the application runs. The screenshots in `docs/` use synthetic data.
+
+## Project files
+
+| File | Purpose |
+|---|---|
+| [app.py](app.py) | HTTP server, Hindsight integration, SQLite and scoring |
+| [index.html](index.html) | Payment review dashboard and case export |
+| [hindsight.ps1](hindsight.ps1) / [start.bat](start.bat) | Windows launchers |
+| [replay.py](replay.py) | Isolated local walkthrough |
+| [test_app.py](test_app.py) | Automated tests |
+
+Built by Sowmya Balagam and team for HackwithHyderabad 4.0.
+
+[Hindsight source](https://github.com/vectorize-io/hindsight) · [Hindsight documentation](https://hindsight.vectorize.io/) · [Agent memory overview](https://vectorize.io/what-is-agent-memory)
